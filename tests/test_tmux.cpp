@@ -30,8 +30,8 @@ std::string noNewPrivs()
 }
 
 // A `tmux` first on PATH: display prints whether it runs with no new
-// privileges (what stops a tmux AppImage mounting itself), load-buffer
-// echoes its stdin, select-pane fails.
+// privileges (what stops a tmux AppImage mounting itself; 0 without /proc),
+// load-buffer echoes its stdin, select-pane fails.
 class FakeTmux : public testing::Test
 {
 protected:
@@ -44,8 +44,8 @@ protected:
 		std::ofstream(tmux)
 		    << "#!/bin/sh\n"
 		       "case \"$1\" in\n"
-		       "display) sed -n 's/^NoNewPrivs:[[:space:]]*//p' "
-		       "/proc/self/status ;;\n"
+		       "display) [ -r /proc/self/status ] || { echo 0; exit; }\n"
+		       "  sed -n 's/^NoNewPrivs:[[:space:]]*//p' /proc/self/status ;;\n"
 		       "load-buffer) cat ;;\n"
 		       "*) echo \"no pane\" >&2; exit 1 ;;\n"
 		       "esac\n";
