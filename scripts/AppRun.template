@@ -6,14 +6,14 @@
 #
 HERE="$(dirname "$(readlink -f "$0")")"
 
-export LD_LIBRARY_PATH="$HERE/usr/lib"
-
-# Host GL drivers: Debian/Ubuntu layout, then Fedora/RHEL (lib64)
+# Before LD_LIBRARY_PATH: the host's uname would load the bundled glibc and fail.
 case "$(uname -m)" in
     aarch64) TRIPLET=aarch64-linux-gnu; LOADER=ld-linux-aarch64.so.1 ;;
     *) TRIPLET=x86_64-linux-gnu; LOADER=ld-linux-x86-64.so.2 ;;
 esac
-export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:/usr/lib/$TRIPLET:/usr/lib/$TRIPLET/mesa:/usr/lib64"
+
+# Host GL drivers: Debian/Ubuntu layout, then Fedora/RHEL (lib64)
+export LD_LIBRARY_PATH="$HERE/usr/lib:/usr/lib/$TRIPLET:/usr/lib/$TRIPLET/mesa:/usr/lib64"
 export LIBGL_DRIVERS_PATH="/usr/lib/$TRIPLET/dri:/usr/lib64/dri:/usr/lib/dri"
 # The bundled libglvnd looks for the host's EGL vendors here (Wayland draws through EGL).
 export __EGL_VENDOR_LIBRARY_DIRS="${__EGL_VENDOR_LIBRARY_DIRS:-/usr/share/glvnd/egl_vendor.d:/etc/glvnd/egl_vendor.d}"
