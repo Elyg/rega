@@ -129,6 +129,7 @@ add_library(rega_core STATIC
     src/util/Parallel.cpp
     src/util/Paths.cpp
     src/util/Sandbox.cpp
+    src/util/Tmux.cpp
     src/util/Ui.cpp)
 target_include_directories(rega_core PUBLIC src ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(rega_core PUBLIC
@@ -217,6 +218,7 @@ if(REGA_BUILD_TESTS)
         target_sources(rega_tests PRIVATE
             tests/test_clipboard.cpp
             tests/test_sandbox.cpp
+            tests/test_tmux.cpp
             tests/test_transfer.cpp)
     endif()
     target_link_libraries(rega_tests PRIVATE rega_core GTest::gtest_main)

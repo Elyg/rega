@@ -1,5 +1,7 @@
 #include "term/Caps.h"
 
+#include "util/Tmux.h"
+
 #ifndef _WIN32
 #include <sys/ioctl.h>
 #include <sys/select.h>
@@ -83,12 +85,27 @@ size_t deviceAttributesEnd(std::string_view in)
 
 std::string tmuxDisplay(const std::string& format)
 {
-	return run(("tmux display -p '" + format + "' 2>/dev/null").c_str());
+	return runTmux({"display", "-p", format}).m_out;
 }
 
 std::string tmuxOption(const std::string& name)
 {
-	return run(("tmux show -Apv " + name + " 2>/dev/null").c_str());
+	return runTmux({"show", "-Apv", name}).m_out;
+}
+
+std::optional<bool> tmuxPassthrough()
+{
+	const TmuxResult r = runTmux({"show", "-Apv", "allow-passthrough"});
+	if(r.m_ok)
+	{
+		return r.m_out == "on" || r.m_out == "all";
+	}
+	// tmux before 3.3 has no such option, and passes everything through.
+	if(r.m_err.find("invalid option") != std::string::npos)
+	{
+		return true;
+	}
+	return std::nullopt;
 }
 
 bool sshAncestor(int pid, const std::string& psTable)
@@ -125,8 +142,13 @@ bool sshAncestor(int pid, const std::string& psTable)
 
 std::string tmuxClientPids()
 {
-	return run("tmux list-clients -F '#{client_pid}' "
-	           "-t \"$(tmux display -p '#{session_id}')\" 2>/dev/null");
+	const TmuxResult session = runTmux({"display", "-p", "#{session_id}"});
+	if(!session.m_ok)
+	{
+		return "";
+	}
+	return runTmux({"list-clients", "-F", "#{client_pid}", "-t", session.m_out})
+	    .m_out;
 }
 
 bool tmuxClientOverSsh()
@@ -433,7 +455,7 @@ std::string terminalHint(bool tmux)
 		// "NAME=value"; "-NAME" when an attach found it unset; nothing when
 		// the session never had it.
 		const std::string line =
-		    run("tmux show-environment LC_TERMINAL 2>/dev/null");
+		    runTmux({"show-environment", "LC_TERMINAL"}).m_out;
 		if(line.starts_with("LC_TERMINAL="))
 		{
 			return line.substr(sizeof "LC_TERMINAL=" - 1);
@@ -601,11 +623,12 @@ TermCaps detectCaps(const std::string& forced, const std::string& transfer)
 	// placeholder cells would then render blank, so fall back instead.
 	if(kitty && caps.m_tmux && forced != "kitty")
 	{
-		std::string pt = tmuxOption("allow-passthrough");
-		if(pt != "on" && pt != "all")
+		const std::optional<bool> pass = tmuxPassthrough();
+		if(!pass.value_or(false))
 		{
 			kitty = false;
-			caps.m_note = "tmux passthrough off → half-blocks (--doctor)";
+			caps.m_note = pass ? "tmux passthrough off → half-blocks (--doctor)"
+			                   : "tmux didn't answer → half-blocks (--doctor)";
 		}
 	}
 	caps.m_graphics = kitty ? GraphicsMode::KITTY : GraphicsMode::HALF_BLOCK;

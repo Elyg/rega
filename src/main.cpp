@@ -11,6 +11,7 @@
 #include "term/Output.h"
 #include "util/Log.h"
 #include "util/Sandbox.h"
+#include "util/Tmux.h"
 
 #ifdef REGA_GUI
 #include "gui/Gui.h"
@@ -352,13 +353,15 @@ int main(int argc, char** argv)
 	cli.add_option("--graphics",
 	               graphics,
 	               "Image output: auto | kitty | halfblock")
-	    ->check(CLI::IsMember({"auto", "kitty", "halfblock"}));
+	    ->check(CLI::IsMember({"auto", "kitty", "halfblock"}))
+	    ->envname("REGA_GRAPHICS");
 	cli.add_option("--transfer",
 	               transfer,
 	               "How kitty images reach the terminal: auto | direct | shm | "
 	               "file (auto: in tmux, direct with a client attached over "
 	               "ssh, else file; outside it, direct over ssh, else shm)")
-	    ->check(CLI::IsMember({"auto", "direct", "shm", "file"}));
+	    ->check(CLI::IsMember({"auto", "direct", "shm", "file"}))
+	    ->envname("REGA_TRANSFER");
 	cli.add_option("--chooser-file",
 	               chooserFile,
 	               "Browser: o writes the marked paths (else the selected one) "
@@ -432,6 +435,12 @@ int main(int argc, char** argv)
 	// on name the files being worked on: for their owner only.
 	::umask(077);
 #endif
+	// tmux has to run outside the sandbox: a tmux AppImage can't mount
+	// itself under its no-new-privileges flag. Single-threaded still: fork.
+	if(!rega::startTmuxBroker())
+	{
+		spdlog::debug("no tmux helper: tmux runs from inside the sandbox");
+	}
 	// Before any file is opened: rega never needs the network, and a decoder
 	// fed a hostile file must not get it either.
 	if(!rega::denyNetwork())

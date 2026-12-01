@@ -2,6 +2,7 @@
 
 #include "term/Caps.h"
 #include "util/Log.h"
+#include "util/Tmux.h"
 
 #include <spdlog/fmt/fmt.h>
 #ifndef _WIN32
@@ -29,6 +30,11 @@ std::string env(const char* k)
 std::string orDash(const std::string& s)
 {
 	return s.empty() ? "-" : s;
+}
+
+std::string firstLine(const std::string& s)
+{
+	return s.substr(0, s.find('\n'));
 }
 
 } // namespace
@@ -121,15 +127,26 @@ std::vector<DoctorCheck> doctorChecks(const std::string& forced)
 		}
 	}
 
-	if(tmux)
+	// Every check below asks tmux: when it can't be run, say why once, not
+	// that each setting is off.
+	const TmuxResult version =
+	    tmux ? runTmux({"display", "-p", "#{version}"}) : TmuxResult{};
+	if(tmux && !version.m_ok)
 	{
-		out.push_back(
-		    {L::OK, "tmux", "version " + orDash(tmuxDisplay("#{version}")), ""});
+		out.push_back({L::FAIL,
+		               "tmux",
+		               "didn't answer: " + orDash(firstLine(version.m_err)),
+		               "`tmux display -p '#{version}'` in this pane says why"});
+	}
+	else if(tmux)
+	{
+		out.push_back({L::OK, "tmux", "version " + orDash(version.m_out), ""});
 		const std::string pt = tmuxOption("allow-passthrough");
-		const bool ptOn = pt == "on" || pt == "all";
+		const bool ptOn = tmuxPassthrough().value_or(false);
 		DoctorCheck c{ptOn ? L::OK : (kittyTerm ? L::FAIL : L::INFO),
 		              "passthrough",
-		              "allow-passthrough " + orDash(pt),
+		              pt.empty() && ptOn ? "tmux before 3.3: always on"
+		                                 : "allow-passthrough " + orDash(pt),
 		              ""};
 		if(!ptOn)
 		{

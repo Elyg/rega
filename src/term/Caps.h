@@ -72,6 +72,10 @@ struct TermCaps
 std::string tmuxDisplay(const std::string& format);
 /// A tmux option as the current pane sees it (`tmux show -Apv <name>`).
 std::string tmuxOption(const std::string& name);
+/// Whether this pane's tmux passes escapes through: allow-passthrough on or
+/// all, or a tmux from before that option (3.3), which always did. nullopt:
+/// tmux didn't answer.
+std::optional<bool> tmuxPassthrough();
 /// Whether process `pid` descends from sshd (an ssh login), by `psTable`:
 /// `ps -A -o pid=,ppid=,comm=` output.
 bool sshAncestor(int pid, const std::string& psTable);
