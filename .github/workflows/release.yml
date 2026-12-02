@@ -34,6 +34,32 @@ jobs:
           name: linux-${{ matrix.arch }}
           path: dist/*.tar.gz
 
+  # The window's download for Linux (x86_64 only: the conan build has no aarch64 profile).
+  linux-appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # version comes from the tag
+      - uses: DeterminateSystems/nix-installer-action@9383ce2bf08796b65508822f5982f49151badc4e # main, 2026-11-11
+      # The conan builds of FFmpeg, OpenColorIO, SDL3 ... are most of the time.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.conan2
+          key: conan-linux-x64-${{ hashFiles('conanfile.py', 'conan-profiles/*', 'conan-recipes/**') }}
+      - run: nix develop -c just package-gui
+      # Outside nix, as on a user's machine: it starts, and draws in its window.
+      - name: smoke
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+          scripts/appimage-smoke.sh dist/rega-*-x86_64.AppImage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-appimage
+          path: dist/*.AppImage
+
   macos:
     runs-on: macos-latest
     steps:
@@ -113,7 +139,7 @@ jobs:
           path: dist/*
 
   release:
-    needs: [linux-static, macos, windows-x64, windows-smoke, ffmpeg-source]
+    needs: [linux-static, linux-appimage, macos, windows-x64, windows-smoke, ffmpeg-source]
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the release
@@ -131,6 +157,7 @@ jobs:
         with:
           subject-path: |
             dist/*.tar.gz
+            dist/*.AppImage
             dist/*.zip
             dist/*-setup.exe
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
@@ -139,6 +166,8 @@ jobs:
           body: >-
             rega includes [FFmpeg](https://ffmpeg.org), used under the LGPL 2.1 or later.
             Its source and build flags are attached below.
+            The Linux AppImage (x86_64) is the window (`rega --gui`): `chmod +x` it and run it.
+            The .tar.gz downloads are the terminal program.
             The Windows setup.exe and zip are unsigned: if SmartScreen stops them,
             choose More info, then Run anyway.
           generate_release_notes: true

@@ -19,6 +19,9 @@ The script downloads the latest [release](https://github.com/Elyg/rega/releases)
   needs no libraries.
 - **macOS**: the Apple Silicon build.
 
+That's the terminal program. For [the window](window.md) on Linux (x86_64), download the
+release's `rega-<version>-x86_64.AppImage`, `chmod +x` it and run it.
+
 To pin a release or pick another folder, set these for `bash`:
 
 ```bash

@@ -112,6 +112,19 @@
           # many hosts have (wl_display_create_queue_with_name: wayland 1.23).
           "${pkgs.wayland}/lib/libwayland-client.so.0"
         ];
+        # rega plays no sound: SDL3 for the window, keyboard, mouse and file dialog. nixpkgs'
+        # links every audio backend (and libusb, for game controllers) directly, and
+        # linuxdeploy leaves JACK and ALSA to the host: the AppImage wouldn't start without them.
+        # Its own test suite expects the audio it no longer has.
+        sdl3Window =
+          (pkgs.sdl3.override {
+            alsaSupport = false;
+            jackSupport = false;
+            pipewireSupport = false;
+            pulseaudioSupport = false;
+            libusbSupport = false;
+          }).overrideAttrs
+            { doCheck = false; };
         appImageSetup = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
           export GLIBC_LIB_PATH="${pkgs.glibc.out}/lib"
           export GCC_LIB_PATH="${pkgs.stdenv.cc.cc.lib}/lib"
@@ -188,12 +201,12 @@
               packages = devTools;
               # rega --gui's window: SDL3 from nixpkgs on Linux (conan's recipe wants the
               # distro's X11 / Wayland dev packages); macOS and Windows get it from conan.
-              buildInputs = [ pkgs.sdl3 ];
+              buildInputs = [ sdl3Window ];
               shellHook = commonSetup + appImageSetup + ''
                 export CC=clang
                 export CXX=clang++
                 # find_package(SDL3) next to conan's packages (CMP0074).
-                export SDL3_ROOT=${pkgs.sdl3.dev}
+                export SDL3_ROOT=${sdl3Window.dev}
               '';
             };
       }

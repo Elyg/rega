@@ -16,8 +16,10 @@ are always full resolution, playback too (`P` still caps it when a sequence can'
 up).
 
 > [!NOTE]
-> The window comes with the Nix package and with source builds. The static Linux binary
-> from the install script is terminal-only. On Windows, `rega.exe` is always the window.
+> The window comes with the Nix package, source builds, and on Linux (x86_64) as the
+> release's `rega-<version>-x86_64.AppImage`: `chmod +x` it and run it, and it opens the
+> window. The static Linux binary from the install script is terminal-only. On Windows,
+> `rega.exe` is always the window.
 
 ## Start screen
 

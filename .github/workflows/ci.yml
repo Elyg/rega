@@ -22,6 +22,28 @@ jobs:
             cmake -S . -B build/ci -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Debug &&
             ./scripts/lint.sh build/ci'
 
+  # The release's Linux AppImage: packaging breaks here, not at the tag.
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # version comes from the tag
+      - uses: DeterminateSystems/nix-installer-action@9383ce2bf08796b65508822f5982f49151badc4e # main, 2026-11-11
+      # The conan builds of FFmpeg, OpenColorIO, SDL3 ... are most of the time.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.conan2
+          key: conan-linux-x64-${{ hashFiles('conanfile.py', 'conan-profiles/*', 'conan-recipes/**') }}
+      - run: nix develop -c just package-gui
+      # Outside nix, as on a user's machine: it starts, and draws in its window.
+      - name: smoke
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+          scripts/appimage-smoke.sh dist/rega-*-x86_64.AppImage
+
   # The loaders read files nobody vouches for: a minute of libFuzzer on each format,
   # with AddressSanitizer and UBSan. A crash fails the job and uploads its input.
   fuzz:
